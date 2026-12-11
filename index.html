@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8">
+  <title>Aim Trainer - Nishonni Urish</title>
+  <style>
+    body { font-family: sans-serif; background: #0f172a; color: white; display: flex; justify-content: center; padding-top: 30px; user-select: none; }
+    .konteyner { background: #1e293b; width: 480px; padding: 25px; border-radius: 16px; text-align: center; }
+    .boshqaruv { display: flex; gap: 10px; margin-bottom: 15px; }
+    input { flex: 1; padding: 10px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: white; }
+    button { padding: 10px 20px; background: #22c55e; color: white; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; }
+    button:disabled { background: #475569; }
+    .panel { display: flex; justify-content: space-around; background: #0f172a; padding: 10px; border-radius: 10px; margin-bottom: 15px; font-weight: bold; }
+    #oyinMaydoni { width: 100%; height: 280px; background: #020617; border: 2px solid #38bdf8; border-radius: 12px; position: relative; cursor: crosshair; }
+    #nishon { width: 36px; height: 36px; background: #ef4444; border-radius: 50%; position: absolute; display: none; cursor: pointer; }
+    ul { list-style: none; padding: 0; text-align: left; }
+    li { background: #0f172a; padding: 8px 14px; margin-bottom: 6px; border-radius: 6px; display: flex; justify-content: space-between; }
+  </style>
+</head>
+<body>
+
+  <div class="konteyner">
+    <h2>🎯 Aim Trainer — Nishonni Urish</h2>
+    <div class="boshqaruv">
+      <input type="text" id="oyinchiIsmi" placeholder="Ismingizni kiriting...">
+      <button id="startBtn" onclick="oyinniBoshlash()">BOSHLASH</button>
+    </div>
+
+    <div class="panel">
+      <div>Vaqt: <span id="vaqt">15</span>s</div>
+      <div>Ochko: <span id="ochko">0</span></div>
+      <div>Xato: <span id="xato">0</span></div>
+    </div>
+
+    <div id="oyinMaydoni" onclick="maydongaTegdi()">
+      <div id="nishon" onclick="nishonUrildi(event)"></div>
+    </div>
+
+    <h3>🏆 Rekordlar Jadvali (Firebase Top 10)</h3>
+    <ul id="rekordlarRoyxati"></ul>
+  </div>
+
+  <script type="module">
+    const cdn = "https://www." + "gstatic" + ".com/firebasejs/10.8.0/";
+    const { initializeApp } = await import(cdn + "firebase-app.js");
+    const { getDatabase, ref, push, onValue } = await import(cdn + "firebase-database.js");
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyAAFTIpxCUn2811i007lyZiDnAVm84IDWo",
+      authDomain: "aim-trainer-oyin-1cd00." + "firebaseapp" + ".com",
+      databaseURL: "https://aim-trainer-oyin-1cd00-default-rtdb." + "firebaseio" + ".com",
+      projectId: "aim-trainer-oyin-1cd00",
+      storageBucket: "aim-trainer-oyin-1cd00.firebasestorage.app",
+      messagingSenderId: "691168490009",
+      appId: "1:691168490009:web:ad56ae4d362c2c0db38a88"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+    const rekordlarRef = ref(db, 'rekordlar');
+
+    let ochko = 0, xato = 0, vaqt = 15, oyinFaol = false, taymer;
+    const nishon = document.getElementById('nishon');
+    const maydon = document.getElementById('oyinMaydoni');
+    const startBtn = document.getElementById('startBtn');
+
+    window.oyinniBoshlash = function() {
+      const ism = document.getElementById('oyinchiIsmi').value.trim();
+      if (!ism) return alert("Avval ismingizni kiriting!");
+
+      ochko = 0; xato = 0; vaqt = 15; oyinFaol = true;
+      startBtn.disabled = true;
+      document.getElementById('ochko').textContent = 0;
+      document.getElementById('xato').textContent = 0;
+      document.getElementById('vaqt').textContent = 15;
+
+      nishon.style.display = 'block';
+      nishonniJoylash();
+
+      taymer = setInterval(() => {
+        vaqt--;
+        document.getElementById('vaqt').textContent = vaqt;
+        if (vaqt <= 0) {
+          clearInterval(taymer);
+          oyinniTugatish(ism);
+        }
+      }, 1000);
+    };
+
+    function nishonniJoylash() {
+      nishon.style.left = Math.floor(Math.random() * (maydon.clientWidth - 40)) + 'px';
+      nishon.style.top = Math.floor(Math.random() * (maydon.clientHeight - 40)) + 'px';
+    }
+
+    window.nishonUrildi = function(event) {
+      event.stopPropagation();
+      if (!oyinFaol) return;
+      ochko++;
+      document.getElementById('ochko').textContent = ochko;
+      nishonniJoylash();
+    };
+
+    window.maydongaTegdi = function() {
+      if (!oyinFaol) return;
+      xato++;
+      document.getElementById('xato').textContent = xato;
+    };
+
+    function oyinniTugatish(ism) {
+      oyinFaol = false;
+      nishon.style.display = 'none';
+      startBtn.disabled = false;
+      push(rekordlarRef, { ism: ism, ochko: ochko, xato: xato });
+      alert(`O'yin tugadi, ${ism}! Ochko: ${ochko}`);
+    }
+
+    onValue(rekordlarRef, (snapshot) => {
+      const royxat = document.getElementById('rekordlarRoyxati');
+      royxat.innerHTML = '';
+      let barcha = [];
+      snapshot.forEach(child => barcha.push(child.val()));
+      barcha.sort((a, b) => b.ochko - a.ochko);
+      barcha.slice(0, 10).forEach((item, i) => {
+        royxat.innerHTML += `<li><span>${i + 1}. ${item.ism}</span><b>${item.ochko} ochko (${item.xato} xato)</b></li>`;
+      });
+    });
+  </script>
+</body>
+</html>
